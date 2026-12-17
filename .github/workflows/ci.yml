@@ -66,7 +66,7 @@ jobs:
           curl -f http://localhost:5000/health
           docker rm -f smoke
       - name: Trivy scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: hostel-${{ matrix.name }}:${{ github.sha }}
           severity: HIGH,CRITICAL
