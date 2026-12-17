@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: complaints
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./app/backend
+      target: prod
+    environment:
+      PORT: "5000"
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/complaints
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./app/frontend
+      target: prod
+    ports:
+      - "3001:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hostel Complaint Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header><h1>Hostel Complaint Tracker</h1><span id="api-status" class="badge">checking API...</span></header>
+  <main>
+    <section class="card">
+      <h2>New complaint</h2>
+      <form id="complaint-form">
+        <input id="title" placeholder="Title (e.g. No water in bathroom)" required />
+        <textarea id="description" placeholder="Describe the problem" required></textarea>
+        <div class="row">
+          <select id="category">
+            <option value="water">Water</option><option value="electricity">Electricity</option>
+            <option value="wifi">WiFi</option><option value="cleaning">Cleaning</option>
+            <option value="food">Food</option><option value="other" selected>Other</option>
+          </select>
+          <input id="roomNo" placeholder="Room no. (e.g. B-204)" required />
+        </div>
+        <button type="submit">Submit</button>
+        <p id="form-error" class="error"></p>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <h2>Complaints</h2>
+        <select id="filter">
+          <option value="">All</option><option value="open">Open</option>
+          <option value="in_progress">In progress</option><option value="resolved">Resolved</option>
+        </select>
+      </div>
+      <ul id="list"></ul>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
