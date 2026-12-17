@@ -73,35 +73,5 @@ POST body:
 | PORT         | 5000    | API port                                         |
 | DATABASE_URL | (none)  | Postgres connection string; khali = in-memory    |
 
-Frontend ka API URL `frontend/config.js` mein hai.
 
 ---
-
-## DevOps practice ideas (tumhare karne ke liye)
-
-**Level 1 - Containerization**
-- [ ] backend ka Dockerfile (non-root user, .dockerignore, small image)
-- [ ] frontend ka Dockerfile (nginx pe static serve)
-- [ ] docker-compose.yml: frontend + backend + postgres, volume for DB, healthchecks, depends_on
-- [ ] `.env` handling / secrets
-
-**Level 2 - CI/CD**
-- [ ] GitHub Actions: `npm test` on every push/PR
-- [ ] Docker image build + push to Docker Hub / GHCR
-- [ ] Auto-deploy to a VM / EC2 over SSH
-
-**Level 3 - Infra & Cloud**
-- [ ] nginx reverse proxy (`/` -> frontend, `/api` -> backend)
-- [ ] AWS EC2 / RDS pe deploy, HTTPS with Let's Encrypt
-- [ ] Terraform se infra banao
-- [ ] Ansible se server configure karo
-
-**Level 4 - Orchestration & Observability**
-- [ ] Kubernetes manifests (Deployment, Service, ConfigMap, Secret, Ingress), liveness = /health, readiness = /ready
-- [ ] Helm chart
-- [ ] Prometheus + Grafana (backend mein `/metrics` khud add karo)
-- [ ] Log aggregation, alerts
-
-**Level 5 - Security**
-- [ ] Trivy se image scan, `npm audit` in pipeline
-- [ ] Secrets ko GitHub Secrets / AWS Secrets Manager mein rakho
