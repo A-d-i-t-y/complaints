@@ -1,3 +1,14 @@
+ARG NODE_IMAGE=node:22-alpine
+
+FROM ${NODE_IMAGE} AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+FROM deps AS test
+COPY . .
+RUN npm test
+
 FROM ${NODE_IMAGE} AS prod
 ENV NODE_ENV=production PORT=5000
 WORKDIR /app

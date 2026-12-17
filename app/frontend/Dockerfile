@@ -1,4 +1,5 @@
 FROM nginx:stable-alpine AS prod
+RUN apk upgrade --no-cache
 ENV API_UPSTREAM=api:5000
 COPY default.conf.template /etc/nginx/templates/default.conf.template
 COPY index.html app.js config.js style.css /usr/share/nginx/html/
