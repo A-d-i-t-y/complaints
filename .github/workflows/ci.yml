@@ -55,9 +55,9 @@ jobs:
           target: prod
           load: true
           push: false
+          pull: true
+          no-cache: true
           tags: hostel-${{ matrix.name }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ matrix.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
       - name: Smoke test (api only)
         if: matrix.name == 'api'
         run: |
