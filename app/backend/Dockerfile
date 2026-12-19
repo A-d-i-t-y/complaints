@@ -10,6 +10,7 @@ COPY . .
 RUN npm test
 
 FROM ${NODE_IMAGE} AS prod
+RUN apk upgrade --no-cache
 ENV NODE_ENV=production PORT=5000
 WORKDIR /app
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
