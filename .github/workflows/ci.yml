@@ -104,3 +104,45 @@ jobs:
           push: true
           pull: true
           tags: ${{ steps.ecr.outputs.registry }}/hostel/${{ matrix.name }}:${{ github.sha }}
+
+  deploy:
+    name: Deploy to ECS (dev)
+    needs: publish
+    # Runs only while the app stack is up: set the repo variable DEPLOY_ENABLED to true
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    steps:
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Fetch current task definition
+        run: |
+          aws ecs describe-task-definition --task-definition hostel-app-task --query taskDefinition > task-def.json
+      - id: render-api
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: api
+          image: ${{ steps.ecr.outputs.registry }}/hostel/api:${{ github.sha }}
+      - id: render-web
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: ${{ steps.render-api.outputs.task-definition }}
+          container-name: web
+          image: ${{ steps.ecr.outputs.registry }}/hostel/web:${{ github.sha }}
+      - name: Deploy and wait for the service to become stable
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-web.outputs.task-definition }}
+          service: hostel-app-service
+          cluster: hostel-app-cluster
+          wait-for-service-stability: true
