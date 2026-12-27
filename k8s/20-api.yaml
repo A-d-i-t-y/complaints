@@ -16,7 +16,7 @@ metadata:
   name: api
   namespace: hostel
 spec:
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: api
