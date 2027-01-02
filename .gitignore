@@ -6,3 +6,4 @@ node_modules/
 *.tfstate.*
 terraform.tfvars
 crash.log
+backups/
