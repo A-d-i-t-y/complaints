@@ -32,7 +32,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: hostel-api:k8s
+          image: hostel-api:k8s2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 5000

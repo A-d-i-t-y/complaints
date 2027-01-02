@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const client = require('@prometheus-io/client');
 const { validateComplaint, validateStatus } = require('./validate');
 
 function createApp(store) {
@@ -7,16 +8,34 @@ function createApp(store) {
   app.use(cors());
   app.use(express.json());
 
+  // Prometheus metrics: process stats plus a request counter
+  const registry = new client.Registry();
+  client.collectDefaultMetrics({ register: registry });
+  const requests = new client.Counter({
+    name: 'http_requests_total',
+    help: 'Total HTTP requests',
+    labelNames: ['method', 'status'],
+    registers: [registry],
+  });
+  app.use((req, res, next) => {
+    res.on('finish', () => requests.inc({ method: req.method, status: res.statusCode }));
+    next();
+  });
+  app.get('/metrics', async (_req, res) => {
+    res.set('Content-Type', registry.contentType);
+    res.end(await registry.metrics());
+  });
+
   app.use((req, _res, next) => {
     console.log(`${new Date().toISOString()} ${req.method} ${req.url}`);
     next();
   });
 
   // liveness: is the process up?
-    app.get(['/health', '/api/health'], (_req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
+  app.get(['/health', '/api/health'], (_req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
 
   // readiness: can it talk to its storage?
-   app.get(['/ready', '/api/ready'], async (_req, res) => {
+  app.get(['/ready', '/api/ready'], async (_req, res) => {
     try {
       await store.ping();
       res.json({ status: 'ready', store: store.kind });
@@ -40,10 +59,10 @@ function createApp(store) {
   app.patch('/api/complaints/:id/status', async (req, res, next) => {
     try {
       const id = Number(req.params.id);
-      if (!validateStatus(req.body.status)) {
+      if (!validateStatus(req.body?.status)) {
         return res.status(400).json({ errors: ['status must be open, in_progress or resolved'] });
       }
-      const row = await store.updateStatus(id, req.body.status);
+      const row = await store.updateStatus(id, req.body?.status);
       if (!row) return res.status(404).json({ error: 'complaint not found' });
       res.json(row);
     } catch (e) { next(e); }
@@ -58,7 +77,6 @@ function createApp(store) {
   });
 
   app.use((_req, res) => res.status(404).json({ error: 'route not found' }));
-  // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
     console.error(err);
     res.status(500).json({ error: 'internal server error' });
