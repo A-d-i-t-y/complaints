@@ -1,77 +1,93 @@
-# Hostel Complaint Tracker
+# Hostel Complaints: DevOps project
 
-Real-world problem: hostel/college mein students complaints (water, wifi, electricity, cleaning, food) WhatsApp pe bhejte hain aur woh kho jaati hain. Yeh app complaints ko ek jagah track karta hai: submit -> open -> in progress -> resolved.
+A small 3-tier app (Nginx frontend, Node.js/Express API, PostgreSQL) used to practise an end-to-end DevOps workflow.
 
-**Is project mein Docker / CI / cloud / kuch bhi DevOps ka setup NAHI hai. Woh sab tumhe khud karna hai.**
-
-## Structure
+## Architecture
 
 ```
-hostel-complaints/
-├── backend/            Node.js + Express REST API (port 5000)
-│   ├── src/            app.js, server.js, store.js, validate.js
-│   ├── test/           unit/integration tests (node --test)
-│   ├── package.json
-│   └── .env.example
-└── frontend/           Plain HTML/CSS/JS (no build step)
-    ├── index.html
-    ├── app.js
-    ├── config.js       <- API_URL yahan set hota hai
-    └── style.css
+GitHub Actions ── lint, test, build, Trivy ──> ECR ──> ECS Fargate (optional deploy)
+      │  (OIDC, no stored AWS keys)
+      └── Terraform plan on PR, apply on merge (base stack)
+
+AWS (ap-south-1):  ALB ──> ECS task [nginx + api] ──> RDS PostgreSQL (private subnets)
+
+Local Kubernetes (minikube):
+  Git (k8s/) ──> Argo CD ──> web ──> api (3 replicas) ──> Postgres StatefulSet
+  Prometheus ──> api /metrics ──> Grafana
 ```
 
-## Local run (bina Docker ke)
+## What is in the repo
 
-Requirement: Node.js 18+
+| Path | Contents |
+|---|---|
+| `app/` | Frontend and backend, each with its Dockerfile |
+| `.github/workflows/ci.yml` | Lint, test (Node 22 and 24), build, scan, push to ECR, deploy to ECS |
+| `.github/workflows/terraform.yml` | Validate, plan on PR, apply on merge |
+| `terraform/bootstrap` | S3 bucket for Terraform state |
+| `terraform/base` | VPC, ECR, IAM, GitHub OIDC, S3 + CloudFront |
+| `terraform/app` | ALB, ECS Fargate, RDS (created only when needed) |
+| `k8s/`, `argocd/` | Manifests and the GitOps application |
+| `monitoring/` | Prometheus, Grafana and a dashboard |
+| `scripts/` | Postgres backup with rotation, and a restore test |
+| `terraform-lab/` | Earlier practice code, kept for reference |
 
-### 1. Backend
-```
-cd backend
-npm install
-copy .env.example .env      (Windows)   |   cp .env.example .env   (Linux/Mac)
-npm start
-```
-API: http://localhost:5000/health
+## Run locally
 
-Default mein **in-memory storage** use hoti hai (restart pe data jata hai).
-PostgreSQL ke saath chalane ke liye `.env` mein `DATABASE_URL` uncomment karo.
-
-### 2. Frontend
-Naye terminal mein:
-```
-cd frontend
-npx serve -l 3000            (ya)   python -m http.server 3000
-```
-Browser: http://localhost:3000
-
-### 3. Tests
-```
-cd backend
-npm test
+```bash
+docker compose up -d --build
+# open http://localhost:3001
 ```
 
-## API endpoints
+## Kubernetes
 
-| Method | Path                           | Description                |
-|--------|--------------------------------|----------------------------|
-| GET    | /health                        | Liveness check             |
-| GET    | /ready                         | Readiness (DB check)       |
-| GET    | /api/complaints?status=open    | List (optional filter)     |
-| POST   | /api/complaints                | Create                     |
-| PATCH  | /api/complaints/:id/status     | Update status              |
-| DELETE | /api/complaints/:id            | Delete                     |
+```bash
+docker build -t hostel-api:k8s2 --target prod app/backend
+docker build -t hostel-web:k8s --target prod app/frontend
+minikube -p hostel image load hostel-api:k8s2
+minikube -p hostel image load hostel-web:k8s
 
-POST body:
-```json
-{ "title": "No water", "description": "Tap dry since morning", "category": "water", "roomNo": "B-204" }
+kubectl apply -f k8s/00-namespace.yaml
+kubectl -n hostel create secret generic hostel-db \
+  --from-literal=POSTGRES_PASSWORD=<password> \
+  --from-literal=DATABASE_URL=postgresql://postgres:<password>@db:5432/complaints
+kubectl apply -f k8s/
+kubectl -n hostel port-forward svc/web 18080:8080
 ```
 
-## Env variables
+For GitOps, install Argo CD and run `kubectl apply -f argocd/application.yaml`.
 
-| Var          | Default | Meaning                                          |
-|--------------|---------|--------------------------------------------------|
-| PORT         | 5000    | API port                                         |
-| DATABASE_URL | (none)  | Postgres connection string; khali = in-memory    |
+Monitoring:
 
+```bash
+kubectl apply -f monitoring/prometheus.yaml
+kubectl -n monitoring create secret generic grafana-admin --from-literal=password=<password>
+kubectl apply -f monitoring/grafana.yaml
+# then import monitoring/hostel-dashboard.json in Grafana
+```
 
----
+## AWS
+
+The app stack costs money while it runs, so destroy it after each session.
+
+```bash
+cd terraform/app
+terraform init
+terraform apply     # needs image_tag and allowed_cidr in terraform.tfvars
+terraform destroy
+```
+
+Set the repository variable `DEPLOY_ENABLED` to `true` only while the stack is up.
+
+## Security choices
+
+- GitHub Actions uses OIDC roles instead of access keys
+- The database is in private subnets; passwords are not committed
+- Production images run as a non-root user (API) and are built from scanned Dockerfiles
+- Applying infrastructure uses a separate role tied to a GitHub environment
+
+## Known limitations
+
+- CloudFront is waiting for AWS account verification
+- CI scans one build and pushes a second build; the pushed image itself should be scanned
+- The ECS setup uses public subnets for tasks (no NAT gateway) and HTTP only, to keep costs low
+- One environment (dev) only
